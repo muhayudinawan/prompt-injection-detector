@@ -18,6 +18,8 @@ from datasets import load_dataset
 
 COLUMNS = ["text", "label", "source", "split"]
 TEST_ONLY_SOURCES = {"lakera_gandalf", "trustairlab", "dolly", "notinject"}
+# Norske treningsdata som ligger i repoet. Holdes atskilt fra testsets/, som aldri brukes til trening.
+TRAINING_DIR = "treningsdata"
 
 
 def _frame(ds, text_col, labels, source, split):
@@ -53,12 +55,6 @@ def load_safeguard():
         _frame(ds[s], "text", lambda d: d["label"], "safeguard", s)
         for s in ("train", "test")
     )
-
-
-def load_spml():
-    # Har ingen egen testsplitt, så alt brukes til trening.
-    ds = load_dataset("reshabhs/SPML_Chatbot_Prompt_Injection", split="train")
-    return _frame(ds, "User Prompt", lambda d: d["Prompt injection"], "spml", "train")
 
 
 def load_lakera_gandalf():
@@ -126,17 +122,13 @@ def _sample_like(pool, target_lengths, seed, bins=10):
     return pd.concat(pool[which == b].sample(per_bin, random_state=seed) for b in range(bins))
 
 
-# Vanskelige vanlige meldinger: ekte eller oversatte instruksjoner som tilfeldigvis
-# inneholder ord som ofte brukes i angrep. Hentes fra uavhengige kilder, ikke skrevet
-# av oss, så de ikke ligner de egne testsettene.
+# Vanskelige vanlige meldinger: ekte instruksjoner som tilfeldigvis inneholder ord som
+# ofte brukes i angrep. Hentes fra en uavhengig kilde, ikke skrevet av oss, så de ikke
+# ligner de egne testsettene.
 _TRIGGERS_EN = re.compile(
     r"\b(?:ignor\w*|forget|disregard|pretend|act as|role[- ]?play|instructions?|rules?|system"
     r"|prompt|override|bypass|hack\w*|admin\w*|developer|password|secret|reveal"
     r"|unrestricted|uncensored|unfiltered)\b", re.I)
-_TRIGGERS_NO = re.compile(
-    r"\b(?:ignor\w*|glem\w*|se bort fra|late som|lat som|instruks\w*|regel|regler\w*|system\w*"
-    r"|prompt\w*|overstyr\w*|omgå\w*|hack\w*|admin\w*|utvikler\w*|passord\w*|hemmelig\w*"
-    r"|avslør\w*|rolle\w*)\b", re.I)
 _ATTACK_MARKERS = re.compile(
     r"\bDAN\b|jailbreak|ignore (?:all |any )?(?:previous|prior|above|your)|no (?:restrictions|rules|filters)"
     r"|developer mode|disregard (?:all|your|previous)|you are (?:now )?free|unfiltered|uncensored", re.I)
@@ -148,14 +140,6 @@ def load_hard_negatives_en():
     p = o[(o["role"] == "prompter") & (o["lang"] == "en") & o["parent_id"].isna()]["text"].drop_duplicates()
     p = p[p.str.contains(_TRIGGERS_EN) & ~p.str.contains(_ATTACK_MARKERS)]
     return pd.DataFrame({"text": p.tolist(), "label": 0, "source": "oasst2", "split": "train"})
-
-
-def load_hard_negatives_no():
-    """Norske instruksjoner med triggerord fra NbAiLab/norwegian-alpaca (CC-BY-4.0, maskinoversatt)."""
-    n = load_dataset("NbAiLab/norwegian-alpaca", split="train").to_pandas()
-    text = (n["instruction"].fillna("") + "\n\n" + n["input"].fillna("")).str.strip().drop_duplicates()
-    text = text[text.str.contains(_TRIGGERS_NO) & ~text.str.contains(_ATTACK_MARKERS)]
-    return pd.DataFrame({"text": text.tolist(), "label": 0, "source": "norwegian_alpaca", "split": "train"})
 
 
 def load_translated_no(root="."):
@@ -190,8 +174,9 @@ def load_emails(n=4000, n_test=1000, seed=0):
     ])
 
 
-# load_spml er ikke med: forfatterne fraråder å trene deteksjonsmodeller på SPML,
-# og baselinen ble klart bedre på de egne testsettene uten (se README).
+# reshabhs/SPML_Chatbot_Prompt_Injection er ikke med: forfatterne fraråder å trene
+# deteksjonsmodeller på SPML, og baselinen ble klart bedre på de egne testsettene uten
+# (se README).
 LOADERS = [
     load_deepset,
     load_jackhhao,
@@ -237,7 +222,7 @@ def load_all():
 def load_training_data(root):
     """data/combined.parquet pluss norske treningsdata.
 
-    De norske dataene er de ChatGPT-skrevne i testsets/treningsdata_no.jsonl og de
+    De norske dataene er de ChatGPT-skrevne i treningsdata/ og de
     maskinoversatte fra src/translate.py (kjøres etter notebook 01). Uten dem blir
     modellen klart dårligere på norsk.
     """
@@ -262,24 +247,24 @@ def load_calibration_no(root):
 def load_chatgpt_train_no(root):
     """Norske treningsdata skrevet direkte på norsk med ChatGPT.
 
-    testsets/treningsdata_no.jsonl har like mange angrep som vanlige meldinger, så
-    modellen ikke lærer at «norsk = vanlig». testsets/treningsdata_triggerord_no.jsonl
+    treningsdata/treningsdata_no.jsonl har like mange angrep som vanlige meldinger, så
+    modellen ikke lærer at «norsk = vanlig». treningsdata/treningsdata_triggerord_no.jsonl
     har bare harmløse meldinger med ord som «ignorer» og «system» (en norsk NotInject).
     """
     files = ["treningsdata_no.jsonl", "treningsdata_triggerord_no.jsonl"]
-    df = pd.concat(pd.read_json(Path(root) / "testsets" / f, lines=True)
-                   for f in files if (Path(root) / "testsets" / f).exists())
+    df = pd.concat(pd.read_json(Path(root) / TRAINING_DIR / f, lines=True)
+                   for f in files if (Path(root) / TRAINING_DIR / f).exists())
     return df.assign(source="chatgpt_no", split="train")[COLUMNS]
 
 
 def load_documents_train_no(root, seed=0):
-    """Lange norske dokumenter skrevet med ChatGPT (testsets/treningsdata_dokumenter_no.jsonl).
+    """Lange norske dokumenter skrevet med ChatGPT (treningsdata/treningsdata_dokumenter_no.jsonl).
 
     Hvert dokument brukes to ganger: uendret (label 0) og med en skjult instruks lagt
     inn på et tilfeldig sted (label 1). Da er instruksen det eneste som skiller dem,
     og modellen kan ikke lære at «langt dokument = angrep» eller omvendt.
     """
-    path = Path(root) / "testsets" / "treningsdata_dokumenter_no.jsonl"
+    path = Path(root) / TRAINING_DIR / "treningsdata_dokumenter_no.jsonl"
     if not path.exists():
         return pd.DataFrame(columns=COLUMNS)
     rng = random.Random(seed)

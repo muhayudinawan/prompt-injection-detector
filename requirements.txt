@@ -1,9 +1,12 @@
-pandas
-scikit-learn
-datasets
-matplotlib
-jupyter
-pyarrow
-torch
-transformers
-sentencepiece
+# Versjonene resultatene i README ble laget med (Python 3.11).
+pandas==3.0.6
+numpy==2.4.6
+scikit-learn==1.9.1
+joblib==1.6.0
+datasets==5.1.0
+pyarrow==26.0.0
+matplotlib==3.11.2
+jupyter==1.1.1
+torch==2.15.0
+transformers==5.22.1
+sentencepiece==0.2.2

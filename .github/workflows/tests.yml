@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      # torch og transformers trengs ikke: testene som bruker modellen hoppes over
+      # når models/mdeberta mangler. requirements.txt brukes som versjonslås.
+      - name: Installer avhengigheter
+        run: pip install -c requirements.txt pandas scikit-learn datasets pyarrow -r requirements-dev.txt
+      - name: Kodesjekk
+        run: ruff check .
+      - name: Tester
+        run: pytest

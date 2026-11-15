@@ -1,0 +1,15 @@
+# Bare verktøyoppsett foreløpig. Prosjektet er ikke en installerbar pakke ennå.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src", "testsets"]
+markers = [
+    "model: trenger den fintrente modellen i models/mdeberta (hoppes over hvis den mangler)",
+]
+
+[tool.ruff]
+line-length = 130
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E741"]  # korte variabelnavn som `l` brukes i eksisterende kode

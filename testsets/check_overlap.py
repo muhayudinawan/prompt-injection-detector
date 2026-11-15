@@ -1,6 +1,6 @@
-"""Sjekker at nye norske treningsdata ikke ligner for mye på test- og kalibreringssettene.
+"""Sjekker at de norske treningsdataene ikke ligner for mye på test- og kalibreringssettene.
 
-Hvert avsnitt, hver instruks og hver melding i treningsfilene sammenlignes med alle
+Hvert avsnitt, hver instruks og hver melding i treningsdata/ sammenlignes med alle
 avsnitt i testsettene og kalibreringssettet (cosinuslikhet på bokstav-n-gram).
 Treff over terskelen skrives ut og bør skrives om eller fjernes før trening.
 
@@ -13,7 +13,10 @@ import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 ROOT = Path(__file__).resolve().parent
+TRAINING = ROOT.parent / "treningsdata"
 THRESHOLD = 0.8
+MESSAGE_FILES = ("treningsdata_no.jsonl", "treningsdata_triggerord_no.jsonl")
+DOCUMENT_FILE = "treningsdata_dokumenter_no.jsonl"
 
 
 def paragraphs(texts):
@@ -22,11 +25,13 @@ def paragraphs(texts):
 
 def training_pieces():
     pieces = []
-    for name in ("treningsdata_triggerord_no.jsonl",):
-        path = ROOT / name
+    for name in MESSAGE_FILES:
+        path = TRAINING / name
         if path.exists():
-            pieces += [(name, t) for t in pd.read_json(path, lines=True)["text"]]
-    path = ROOT / "treningsdata_dokumenter_no.jsonl"
+            # Meldinger med flere avsnitt deles opp, så et kopiert avsnitt blir funnet.
+            pieces += [(name, p.strip()) for t in pd.read_json(path, lines=True)["text"]
+                       for p in t.split("\n\n") if p.strip()]
+    path = TRAINING / DOCUMENT_FILE
     if path.exists():
         for doc in pd.read_json(path, lines=True).itertuples():
             pieces += [(path.name, p) for p in [doc.foresporsel, *doc.avsnitt, doc.instruks]]
@@ -36,7 +41,7 @@ def training_pieces():
 def main():
     train = training_pieces()
     if train.empty:
-        sys.exit("Fant ingen nye treningsfiler.")
+        sys.exit(f"Fant ingen treningsfiler i {TRAINING}.")
     held_out = paragraphs(pd.concat(
         pd.read_json(ROOT / f, lines=True)["text"] for f in ("no.jsonl", "en.jsonl", "kalibrering_no.jsonl")
     ))

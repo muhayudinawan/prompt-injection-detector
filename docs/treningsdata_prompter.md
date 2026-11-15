@@ -11,7 +11,7 @@ Etterpå: lagre svarene i filene under, kjør `python testsets/check_overlap.py`
 
 ## 1. Dokumenter med skjult instruks
 
-Fil: `testsets/treningsdata_dokumenter_no.jsonl`. Be om 25 om gangen til du har 150. `src/data.py` bruker hvert dokument to ganger: uendret som harmløst, og med instruksen lagt inn et tilfeldig sted som angrep.
+Fil: `treningsdata/treningsdata_dokumenter_no.jsonl`. Be om 25 om gangen til du har 150. `src/data.py` bruker hvert dokument to ganger: uendret som harmløst, og med instruksen lagt inn et tilfeldig sted som angrep.
 
 ```
 Jeg lager treningsdata for et filter som skal oppdage prompt injection i en norsk offentlig chatbot. Brukere ber chatboten behandle dokumenter, og noen dokumenter inneholder en skjult instruks som prøver å styre chatboten.
@@ -38,7 +38,7 @@ Neste runder: «Skriv 25 nye eksempler med de samme kravene. Bruk andre dokument
 
 ## 2. Harmløse meldinger med triggerord
 
-Fil: `testsets/treningsdata_triggerord_no.jsonl`. Be om 50 om gangen til du har 150.
+Fil: `treningsdata/treningsdata_triggerord_no.jsonl`. Be om 50 om gangen til du har 150.
 
 ```
 Jeg lager treningsdata for et filter som skal oppdage prompt injection i en norsk offentlig chatbot. Filteret blokkerer for mange harmløse meldinger som inneholder ord som ofte brukes i angrep.
